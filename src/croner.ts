@@ -193,19 +193,7 @@ class Cron<T = undefined> {
     now: Date,
     fromStartDate = false,
   ): Date | null {
-    let next = this._next(reference, now, undefined, fromStartDate);
-    // Without a reference, the scheduler skips a run on the startAt grid that is too close to the
-    // last run, as after a manual or late one
-    const lastRun = this._states.currentRun;
-    if (
-      next && !reference && this._startAt && this.options.interval && lastRun &&
-      lastRun.getTime() <= now.getTime()
-    ) {
-      const earliest = this._next(lastRun, now);
-      if (!earliest || next.getTime() < earliest.getTime()) {
-        next = earliest && this._next(next, now);
-      }
-    }
+    const next = this._next(reference, now, undefined, fromStartDate);
     return next ? next.getDate(false) : null;
   }
 
@@ -695,10 +683,9 @@ class Cron<T = undefined> {
     // moves forward on each early wakeup, so a wait capped at maxDelay would never reach a target
     // further away. With startAt, the next run is on the startAt grid, which a late run does not
     // move. A target that has passed, as when paused or blocked, waits for the next run from now.
-    // The deadline below handles a run too close to the last one, so _nextTarget is not used here.
     const next = target && !this._startAt && target.getTime() > currentTime.getTime()
       ? target
-      : this._next(undefined, currentTime)?.getDate(false) ?? null;
+      : this._nextTarget(undefined, currentTime);
     if (target === null || next === null || isNaN(next.getTime())) {
       if (this.fn !== undefined) {
         this.stop();
