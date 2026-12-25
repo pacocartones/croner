@@ -874,7 +874,20 @@ class Cron<T = undefined> {
 
     // Calculate next run according to pattern or one-off timestamp
     const onceRun = this._onceRun();
-    const nextRun = onceRun ?? this._findOccurrence(referenceMs, 1, hasPreviousRun);
+    let nextRun = onceRun ?? this._findOccurrence(referenceMs, 1, hasPreviousRun);
+
+    // Without a reference, a run on the startAt grid that comes too soon after the last run, as
+    // after a manual or late one, is skipped, as the scheduler does
+    const lastRun = this._states.currentRun;
+    if (
+      nextRun && !onceRun && !isEnumerating && startAt && this.options.interval && lastRun &&
+      lastRun.getTime() >= startAt.getTime() && lastRun.getTime() <= (now ?? new Date()).getTime()
+    ) {
+      const earliest = this._findOccurrence(lastRun.getTime(), 1, true);
+      if (!earliest || nextRun.getTime() < earliest.getTime()) {
+        nextRun = earliest && this._findOccurrence(nextRun.getTime(), 1, true);
+      }
+    }
 
     // For "once" jobs, return null if:
     // - the once time is before startAt
